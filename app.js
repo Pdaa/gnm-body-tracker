@@ -11,7 +11,7 @@ import {Body, I3, mul3, tr3, mv3, sub, add, scl, dot, cross, norm, unit, axisAng
         rotToVec, rotBetween, slerp} from './kin.js';
 import {Retargeter, LM, POSE_CONNECTIONS, HAND_CONNECTIONS, mirrorPose} from './retarget.js';
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const params = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
 // OSC in (see osc.js and setupOsc below)
@@ -458,7 +458,8 @@ function buildPanel() {
       page.innerHTML = `<div class="phelp">Change how the tracked body moves. These affect the 3D body, the STL and what's sent to apps.</div>
         <div class="pcard">
           <div class="prow"><label title="Multiply all tracked joint rotations">Exaggerate</label><input type="range" min="0" max="2" step="0.01" value="1" id="pGain"><output>×1.00</output></div>
-          <div class="prow"><label title="Lower = smoother but slower to follow">Smoothing</label><input type="range" min="0" max="1" step="0.01" value="0.5" id="pSmooth"><output>0.50</output></div>
+          <div class="prow"><label title="Smooth the tracked body and hands over time: steadier, but it trails fast movements. Off by default.">Smoothing on</label><input type="checkbox" id="pSmoothOn"><span></span></div>
+          <div class="prow"><label title="When smoothing is on: lower = smoother but slower to follow">Smoothing amount</label><input type="range" min="0" max="1" step="0.01" value="0.5" id="pSmooth"><output>0.50</output></div>
           <div class="prow"><label title="Swap left and right, like a mirror image">Mirror left ↔ right</label><input type="checkbox" id="pMirror"><span></span></div>
           <div class="prow"><label title="Hold the current tracked pose">Freeze pose</label><input type="checkbox" id="pFreeze"><span></span></div>
           <div class="prow"><label title="Move the 3D body around the floor as you move in front of the camera">Walk around</label><input type="checkbox" id="pFollow"><span></span></div>
@@ -512,6 +513,8 @@ function buildPanel() {
   $('pGain').oninput = (e) => { manip.gain = Number(e.target.value); e.target.nextElementSibling.textContent = `×${manip.gain.toFixed(2)}`; effectsDot(); redrawIfIdle(); };
   $('pGain').ondblclick = (e) => { e.target.value = 1; e.target.oninput(e); };
   $('pSmooth').oninput = (e) => { manip.smooth = Number(e.target.value) * 2; e.target.nextElementSibling.textContent = Number(e.target.value).toFixed(2); tracking.setSmoothing(manip.smooth); };
+  $('pSmoothOn').checked = SMOOTH;
+  $('pSmoothOn').onchange = (e) => { SMOOTH = e.target.checked; tracking.reset(); };
   $('pSmooth').ondblclick = (e) => { e.target.value = 0.5; e.target.oninput(e); };
   $('pMirror').onchange = (e) => { manip.mirror = e.target.checked; effectsDot(); redrawIfIdle(); };
   $('pFreeze').onchange = (e) => {
@@ -533,7 +536,8 @@ function buildPanel() {
 function setupOsc() {
   const E = 'Panel: Effects';
   osc.input('pGain', 'effects/exaggerate', 'Exaggerate (multiply joint rotations)', E);
-  osc.input('pSmooth', 'effects/smoothing', 'Smoothing (lower = smoother)', E);
+  osc.input('pSmoothOn', 'effects/smoothing_on', 'Smoothing on (off by default: no lag)', E);
+  osc.input('pSmooth', 'effects/smoothing', 'Smoothing amount when on (lower = smoother)', E);
   osc.input('pMirror', 'effects/mirror', 'Mirror left / right', E);
   osc.input('pFreeze', 'effects/freeze', 'Freeze pose', E);
   osc.input('pFollow', 'effects/walk_around', 'Walk around', E);
@@ -708,6 +712,9 @@ $('tSend').addEventListener('change', () => sender.toggle());
 // --------------------------------------------------------------------------
 // Tracking: landmarks -> smoothed GNM-axis points -> retargeted rotations
 // --------------------------------------------------------------------------
+// smoothing of the tracked body and hands: off by default (no lag); ?smooth=1 or the Effects switch turns it on
+let SMOOTH = new URLSearchParams(location.search).get('smooth') === '1';
+const smoothed = (flt, x, dt) => (SMOOTH ? flt.filter(x, dt) : Float64Array.from(x));
 const tracking = {
   world: new OneEuro(1.2, 2.0), image: new OneEuro(1.2, 0.02),
   hands: {left: new OneEuro(1.5, 2.0), right: new OneEuro(1.5, 2.0)},
@@ -864,7 +871,7 @@ function process(res, hres, dt) {
   const W = new Float64Array(99), vis = new Float64Array(33), img = new Float64Array(66);
   wl.forEach((p, i) => { const g = toGnm(p); W[3 * i] = g[0]; W[3 * i + 1] = g[1]; W[3 * i + 2] = g[2]; });
   il.forEach((p, i) => { vis[i] = p.visibility ?? 1; img[2 * i] = p.x * state.w; img[2 * i + 1] = p.y * state.h; });
-  const Ws = tracking.world.filter(W, dt), Is = tracking.image.filter(img, dt);
+  const Ws = smoothed(tracking.world, W, dt), Is = smoothed(tracking.image, img, dt);
   const pts = Array.from({length: 33}, (_, i) => [Ws[3 * i], Ws[3 * i + 1], Ws[3 * i + 2]]);
   // hands: match each detected hand to the nearest pose wrist
   const hands = {}, handsImg = {};
@@ -877,7 +884,7 @@ function process(res, hres, dt) {
       used.add(best);
       const hw = hres.worldLandmarks[best], flat = new Float64Array(63);
       hw.forEach((p, i) => { const g = toGnm(p); flat[3 * i] = g[0]; flat[3 * i + 1] = g[1]; flat[3 * i + 2] = g[2]; });
-      const sm = tracking.hands[s].filter(flat, dt);
+      const sm = smoothed(tracking.hands[s], flat, dt);
       hands[s] = Array.from({length: 21}, (_, i) => [sm[3 * i], sm[3 * i + 1], sm[3 * i + 2]]);
       handsImg[s] = hres.landmarks[best].map((p) => [p.x * state.w, p.y * state.h]);
     }

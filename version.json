@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "date": "2026-12-28",
-  "notes": "OSC in: every parameter can be set over OSC through the relay (port 9991), with a downloadable OSC map (.json) in the Outputs menu"
+  "notes": "Smoothing off by default (no lag behind fast movements); a 'Smoothing on' switch in Effects, ?smooth=1 or OSC /body/effects/smoothing_on turns it on"
 }

@@ -2,7 +2,10 @@
 
 Every version links to its commit: the files exactly as they were, and what changed.
 
-## v1.2.0 — 2026-12-28 · [4f32d07](https://github.com/Pdaa/gnm-body-tracker/commit/4f32d07220e169d75b9bf956ef0f913ef691126c)
+## v1.3.0 — 2026-12-28 · [f6b81b3](https://github.com/Pdaa/gnm-body-tracker/commit/f6b81b37763faec5d6c8da5f77d54098a3cd33c3)
+Smoothing off by default (no lag behind fast movements); a 'Smoothing on' switch in Effects, ?smooth=1 or OSC /body/effects/smoothing_on turns it on
+
+## v1.2.0 — 2026-12-28 · [6d846bf](https://github.com/Pdaa/gnm-body-tracker/commit/6d846bf0e08c46218662d56568e30c1757ddea46)
 OSC in: every parameter can be set over OSC through the relay (port 9991), with a downloadable OSC map (.json) in the Outputs menu
 
 ## v1.1.0 — 2026-12-28 · [dae20b2](https://github.com/Pdaa/gnm-body-tracker/commit/dae20b27badfb449b852a3aec1d8d9289a837ddd)
