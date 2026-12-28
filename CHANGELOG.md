@@ -2,6 +2,9 @@
 
 Every version links to its commit: the files exactly as they were, and what changed.
 
+## v1.2.0 — 2026-12-28 · [4f32d07](https://github.com/Pdaa/gnm-body-tracker/commit/4f32d07220e169d75b9bf956ef0f913ef691126c)
+OSC in: every parameter can be set over OSC through the relay (port 9991), with a downloadable OSC map (.json) in the Outputs menu
+
 ## v1.1.0 — 2026-12-28 · [dae20b2](https://github.com/Pdaa/gnm-body-tracker/commit/dae20b27badfb449b852a3aec1d8d9289a837ddd)
 version badge, update notice and changelog
 
